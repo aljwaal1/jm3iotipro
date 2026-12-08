@@ -27,7 +27,7 @@ class DetailsPage extends StatefulWidget {
 class _DetailsPageState extends State<DetailsPage> {
   late int selectedRound;
   ReportScope reportScope = ReportScope.month;
-  final DateFormat _date = DateFormat('yyyy/MM/dd');
+  final DateFormat _date = DateFormat('yyyy/MM/dd', 'en_US');
 
   JamiyatiController get c => widget.controller;
   Association get a => widget.association;
@@ -1076,7 +1076,7 @@ class _DetailsPageState extends State<DetailsPage> {
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: dueC,
-                  validator: (value) => parseDueDay(value ?? '') == null ? 'اختر يومًا بين ١ و٢٨.' : null,
+                  validator: (value) => parseDueDay(value ?? '') == null ? 'اختر يومًا بين 1 و28.' : null,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'يوم الاستحقاق (1-28)'),
                 ),

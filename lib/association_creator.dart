@@ -97,7 +97,7 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
                     labelText: 'قيمة القسط لكل عضو',
                     prefixIcon: const Icon(Icons.payments_rounded),
                     suffixText: widget.controller.currency,
-                    hintText: 'مثال: ١٢٥٫٥٠',
+                    hintText: 'مثال: 125.50',
                     errorText:
                         _submitted && parseInstallment(_amount.text) == null
                         ? 'أدخل قيمة قسط موجبة.'
@@ -115,10 +115,10 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
                     labelText: 'يوم استحقاق القسط',
-                    helperText: 'من ١ إلى ٢٨',
+                    helperText: 'من 1 إلى 28',
                     prefixIcon: const Icon(Icons.event_available_rounded),
                     errorText: _submitted && parseDueDay(_dueDay.text) == null
-                        ? 'اختر يومًا بين ١ و٢٨.'
+                        ? 'اختر يومًا بين 1 و28.'
                         : null,
                   ),
                 ),

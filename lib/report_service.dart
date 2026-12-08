@@ -17,9 +17,9 @@ import 'models.dart';
 enum ReportScope { month, toDate }
 
 class ReportService {
-  static final NumberFormat _number = NumberFormat('#,##0.##');
-  static final DateFormat _date = DateFormat('yyyy/MM/dd HH:mm');
-  static final DateFormat _day = DateFormat('yyyy/MM/dd');
+  static final NumberFormat _number = NumberFormat('#,##0.##', 'en');
+  static final DateFormat _date = DateFormat('yyyy/MM/dd HH:mm', 'en_US');
+  static final DateFormat _day = DateFormat('yyyy/MM/dd', 'en_US');
   static const _monthsAr = <String>[
     'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
     'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',

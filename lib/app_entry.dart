@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_theme.dart';
+import 'western_arabic_material.dart';
 import 'controller.dart';
 import 'main.dart' show HomePage;
 
@@ -66,6 +67,7 @@ class _JamiyatiProEntryState extends State<JamiyatiProEntry> {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [
+        westernArabicMaterialDelegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
