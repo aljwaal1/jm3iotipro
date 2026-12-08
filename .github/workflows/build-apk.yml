@@ -13,6 +13,7 @@ on:
   pull_request:
     branches:
       - main
+      - jamiyati-pro-v3-redesign
 
 permissions:
   contents: write
@@ -41,10 +42,13 @@ jobs:
       - name: Create Android project files
         run: flutter create --platforms=android --org com.explapp --no-pub .
 
-      - name: Remove generated sample tests
+      - name: Remove only generated sample files
         run: |
-          rm -rf test
-          rm -f analysis_options.yaml
+          for file in test/widget_test.dart analysis_options.yaml; do
+            if ! git ls-files --error-unmatch -- "$file" >/dev/null 2>&1; then
+              rm -f -- "$file"
+            fi
+          done
 
       - name: Configure Android application
         shell: bash
@@ -159,6 +163,12 @@ jobs:
 
       - name: Analyze source without CI source patching
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run application tests
+        run: |
+          if find test -name '*_test.dart' -print -quit 2>/dev/null | grep -q .; then
+            flutter test --no-pub
+          fi
 
       - name: Build release APK
         run: flutter build apk --release --target lib/app_entry.dart --no-tree-shake-icons

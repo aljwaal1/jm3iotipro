@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 
 import 'app_theme.dart';
+import 'association_input.dart';
 import 'controller.dart';
 import 'models.dart';
 
@@ -24,6 +25,12 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
 
   int _month = DateTime.now().month;
   bool _saving = false;
+  bool _submitted = false;
+  final _formScroll = ScrollController();
+
+  void _refreshValidation(String _) {
+    if (_submitted) setState(() {});
+  }
 
   @override
   void dispose() {
@@ -32,6 +39,7 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
     _dueDay.dispose();
     _year.dispose();
     _note.dispose();
+    _formScroll.dispose();
     super.dispose();
   }
 
@@ -50,13 +58,18 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
             Text('جمعية جديدة'),
             Text(
               'خطوات بسيطة، وكل عضو له بطاقة',
-              style: TextStyle(color: AC.muted, fontSize: 9, fontWeight: FontWeight.w500),
+              style: TextStyle(
+                color: AC.muted,
+                fontSize: 9,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ],
         ),
       ),
       body: SafeArea(
         child: ListView(
+          controller: _formScroll,
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 110),
           children: [
             _sectionTitle('بيانات الجمعية', 'أدخل المعلومات الأساسية فقط'),
@@ -64,61 +77,49 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
               children: [
                 TextField(
                   controller: _name,
-                  decoration: const InputDecoration(
+                  onChanged: _refreshValidation,
+                  decoration: InputDecoration(
                     labelText: 'اسم الجمعية',
-                    prefixIcon: Icon(Icons.groups_2_rounded),
+                    prefixIcon: const Icon(Icons.groups_2_rounded),
+                    errorText: _submitted && _name.text.trim().isEmpty
+                        ? 'أدخل اسم الجمعية.'
+                        : null,
                   ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: _amount,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  onChanged: _refreshValidation,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: InputDecoration(
                     labelText: 'قيمة القسط لكل عضو',
                     prefixIcon: const Icon(Icons.payments_rounded),
                     suffixText: widget.controller.currency,
+                    hintText: 'مثال: ١٢٥٫٥٠',
+                    errorText:
+                        _submitted && parseInstallment(_amount.text) == null
+                        ? 'أدخل قيمة قسط موجبة.'
+                        : null,
                   ),
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<int>(
-                        initialValue: _month,
-                        decoration: const InputDecoration(labelText: 'شهر البداية'),
-                        items: List.generate(
-                          12,
-                          (i) => DropdownMenuItem(
-                            value: i + 1,
-                            child: Text(_monthName(i + 1)),
-                          ),
-                        ),
-                        onChanged: (value) {
-                          if (value != null) setState(() => _month = value);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: TextField(
-                        controller: _year,
-                        keyboardType: TextInputType.number,
-                        onChanged: (_) => setState(() {}),
-                        decoration: const InputDecoration(labelText: 'سنة البداية'),
-                      ),
-                    ),
-                  ],
-                ),
+                _startFields(),
                 const SizedBox(height: 10),
                 _periodPreview(),
                 const SizedBox(height: 10),
                 TextField(
                   controller: _dueDay,
+                  onChanged: _refreshValidation,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     labelText: 'يوم استحقاق القسط',
-                    helperText: 'من 1 إلى 28',
-                    prefixIcon: Icon(Icons.event_available_rounded),
+                    helperText: 'من ١ إلى ٢٨',
+                    prefixIcon: const Icon(Icons.event_available_rounded),
+                    errorText: _submitted && parseDueDay(_dueDay.text) == null
+                        ? 'اختر يومًا بين ١ و٢٨.'
+                        : null,
                   ),
                 ),
               ],
@@ -150,7 +151,10 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
             const SizedBox(height: 10),
             if (_members.isEmpty)
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 26),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 26,
+                ),
                 decoration: BoxDecoration(
                   color: AC.card,
                   borderRadius: BorderRadius.circular(20),
@@ -158,7 +162,11 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
                 ),
                 child: const Column(
                   children: [
-                    Icon(Icons.people_outline_rounded, color: AC.hint, size: 38),
+                    Icon(
+                      Icons.people_outline_rounded,
+                      color: AC.hint,
+                      size: 38,
+                    ),
                     SizedBox(height: 8),
                     Text(
                       'لم تضف أعضاء بعد',
@@ -212,10 +220,57 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
     );
   }
 
+  Widget _startFields() {
+    final month = DropdownButtonFormField<int>(
+      initialValue: _month,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'شهر البداية'),
+      items: List.generate(
+        12,
+        (i) => DropdownMenuItem(
+          value: i + 1,
+          child: Text(_monthName(i + 1), overflow: TextOverflow.ellipsis),
+        ),
+      ),
+      onChanged: (value) {
+        if (value != null) setState(() => _month = value);
+      },
+    );
+    final year = TextField(
+      controller: _year,
+      keyboardType: TextInputType.number,
+      onChanged: (_) => setState(() {}),
+      decoration: InputDecoration(
+        labelText: 'سنة البداية',
+        errorText: _submitted && parseStartYear(_year.text) == null
+            ? 'أدخل سنة من أربعة أرقام.'
+            : null,
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 320 ||
+            MediaQuery.textScalerOf(context).scale(16) > 20) {
+          return Column(children: [month, const SizedBox(height: 10), year]);
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: month),
+            const SizedBox(width: 8),
+            Expanded(child: year),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _periodPreview() {
-    final year = int.tryParse(_year.text.trim()) ?? DateTime.now().year;
-    final start = DateTime(year, _month);
-    final end = _members.isEmpty ? null : DateTime(year, _month + _members.length - 1);
+    final year = parseStartYear(_year.text);
+    final start = year == null ? null : DateTime(year, _month);
+    final end = year == null || _members.isEmpty
+        ? null
+        : DateTime(year, _month + _members.length - 1);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -233,16 +288,22 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'بدء الجمعية: ${_monthName(start.month)} ${start.year}',
-                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+                  start == null
+                      ? 'أدخل سنة البداية لعرض الفترة'
+                      : 'بدء الجمعية: ${_monthName(start.month)} ${start.year}',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  end == null
-                      ? 'انتهاء الجمعية: يُحسب تلقائيًا بعد إضافة الأعضاء'
-                      : 'انتهاء الجمعية: ${_monthName(end.month)} ${end.year}',
-                  style: const TextStyle(color: AC.muted, fontSize: 10),
-                ),
+                if (start != null)
+                  Text(
+                    end == null
+                        ? 'انتهاء الجمعية: يُحسب تلقائيًا بعد إضافة الأعضاء'
+                        : 'انتهاء الجمعية: ${_monthName(end.month)} ${end.year}',
+                    style: const TextStyle(color: AC.muted, fontSize: 10),
+                  ),
               ],
             ),
           ),
@@ -312,7 +373,9 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        member.phone.trim().isEmpty ? 'بدون رقم هاتف' : member.phone,
+                        member.phone.trim().isEmpty
+                            ? 'بدون رقم هاتف'
+                            : member.phone,
                         style: const TextStyle(color: AC.muted, fontSize: 10),
                       ),
                     ],
@@ -321,7 +384,11 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
                 IconButton(
                   tooltip: 'تعديل',
                   onPressed: () => _manualMember(editIndex: index),
-                  icon: const Icon(Icons.edit_rounded, color: AC.muted, size: 19),
+                  icon: const Icon(
+                    Icons.edit_rounded,
+                    color: AC.muted,
+                    size: 19,
+                  ),
                 ),
                 IconButton(
                   tooltip: 'حذف',
@@ -331,7 +398,11 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
                       _syncTurns();
                     });
                   },
-                  icon: const Icon(Icons.delete_outline_rounded, color: AC.rose, size: 20),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: AC.rose,
+                    size: 20,
+                  ),
                 ),
                 ReorderableDragStartListener(
                   index: index,
@@ -365,7 +436,9 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
       );
       if (contact == null) return;
       final name = (contact.displayName ?? '').trim();
-      final phone = contact.phones.isEmpty ? '' : contact.phones.first.number.trim();
+      final phone = contact.phones.isEmpty
+          ? ''
+          : contact.phones.first.number.trim();
       if (name.isEmpty) {
         _message('تعذر قراءة اسم جهة الاتصال.');
         return;
@@ -381,9 +454,10 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
     final nameController = TextEditingController(text: existing?.name ?? '');
     final phoneController = TextEditingController(text: existing?.phone ?? '');
 
-    final result = await showDialog<(String, String)>(
+    final route = DialogRoute<(String, String)>(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
         title: Text(existing == null ? 'إضافة عضو' : 'تعديل العضو'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -417,27 +491,28 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
             onPressed: () {
               final name = nameController.text.trim();
               if (name.isEmpty) return;
-              Navigator.pop(
-                dialogContext,
-                (name, phoneController.text.trim()),
-              );
+              Navigator.pop(dialogContext, (name, phoneController.text.trim()));
             },
             child: Text(existing == null ? 'إضافة' : 'حفظ'),
           ),
         ],
       ),
     );
+    final result = await Navigator.of(context, rootNavigator: true).push(route);
+    // Dialog controllers remain alive until its reverse animation and route
+    // disposal complete; Navigator.pop resolves before that.
+    await route.completed;
     nameController.dispose();
     phoneController.dispose();
-    if (result == null) return;
+    if (!mounted || result == null) return;
 
     if (editIndex != null) {
       final duplicate = _members.asMap().entries.any(
-            (entry) =>
-                entry.key != editIndex &&
-                _sameName(entry.value.name, result.$1),
-          );
+        (entry) =>
+            entry.key != editIndex && _sameName(entry.value.name, result.$1),
+      );
       if (duplicate && !await _duplicateConfirmation(result.$1)) return;
+      if (!mounted) return;
       setState(() {
         _members[editIndex].name = result.$1;
         _members[editIndex].phone = result.$2;
@@ -451,6 +526,7 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
   Future<void> _addMember(String name, String phone) async {
     final duplicate = _members.any((m) => _sameName(m.name, name));
     if (duplicate && !await _duplicateConfirmation(name)) return;
+    if (!mounted) return;
 
     setState(() {
       final id = '${DateTime.now().microsecondsSinceEpoch}-${_members.length}';
@@ -473,7 +549,11 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
     return await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            icon: const Icon(Icons.warning_amber_rounded, color: AC.amber, size: 34),
+            icon: const Icon(
+              Icons.warning_amber_rounded,
+              color: AC.amber,
+              size: 34,
+            ),
             title: const Text('الاسم موجود بالفعل'),
             content: Text(
               'الاسم «$name» موجود في الجمعية. هل تريد إضافته مرة أخرى؟',
@@ -502,16 +582,20 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
 
   Future<void> _save() async {
     final name = _name.text.trim();
-    final amount = double.tryParse(_amount.text.trim().replaceAll(',', '.')) ?? 0;
-    final year = int.tryParse(_year.text.trim()) ?? DateTime.now().year;
-    final dueDay = (int.tryParse(_dueDay.text.trim()) ?? 5).clamp(1, 28);
+    final amount = parseInstallment(_amount.text);
+    final year = parseStartYear(_year.text);
+    final dueDay = parseDueDay(_dueDay.text);
 
-    if (name.isEmpty) {
-      _message('أدخل اسم الجمعية.');
-      return;
-    }
-    if (amount <= 0) {
-      _message('أدخل قيمة قسط صحيحة.');
+    if (name.isEmpty || amount == null || year == null || dueDay == null) {
+      setState(() => _submitted = true);
+      FocusScope.of(context).unfocus();
+      if (_formScroll.hasClients) {
+        await _formScroll.animateTo(
+          0,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
       return;
     }
     if (_members.length < 2) {
@@ -538,32 +622,29 @@ class _CreateAssociationPageState extends State<CreateAssociationPage> {
   }
 
   Widget _panel({required List<Widget> children}) => Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AC.card,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: AC.borderSoft),
-        ),
-        child: Column(children: children),
-      );
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: AC.card,
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: AC.borderSoft),
+    ),
+    child: Column(children: children),
+  );
 
   Widget _sectionTitle(String title, String subtitle) => Padding(
-        padding: const EdgeInsets.only(bottom: 9),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: const TextStyle(color: AC.muted, fontSize: 10),
-            ),
-          ],
+    padding: const EdgeInsets.only(bottom: 9),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
         ),
-      );
+        const SizedBox(height: 2),
+        Text(subtitle, style: const TextStyle(color: AC.muted, fontSize: 10)),
+      ],
+    ),
+  );
 
   String _monthName(int month) {
     const months = [
