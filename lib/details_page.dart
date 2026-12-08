@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_theme.dart';
+import 'association_input.dart';
 import 'controller.dart';
 import 'models.dart';
 import 'report_service.dart';
@@ -26,7 +27,7 @@ class DetailsPage extends StatefulWidget {
 class _DetailsPageState extends State<DetailsPage> {
   late int selectedRound;
   ReportScope reportScope = ReportScope.month;
-  final DateFormat _date = DateFormat('yyyy/MM/dd');
+  final DateFormat _date = DateFormat('yyyy/MM/dd', 'en_US');
 
   JamiyatiController get c => widget.controller;
   Association get a => widget.association;
@@ -889,19 +890,24 @@ class _DetailsPageState extends State<DetailsPage> {
     final remaining = a.deliveryRemaining(selectedRound);
     final amountC = TextEditingController();
     DateTime selectedDate = DateTime.now();
-    final result = await showDialog<double>(
+    String? amountError;
+    final route = DialogRoute<double>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (_, setS) => AlertDialog(
+          scrollable: true,
           title: const Text('تسليم جزئي'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: amountC,
+                onChanged: (_) => amountError == null ? null : setS(() => amountError = null),
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 decoration: InputDecoration(
                   labelText: 'المبلغ',
+                  errorText: amountError,
+                  errorMaxLines: 2,
                   helperText: 'المتبقي ${ReportService.n(remaining)} ${c.currency}',
                 ),
               ),
@@ -925,8 +931,13 @@ class _DetailsPageState extends State<DetailsPage> {
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
             FilledButton(
               onPressed: () {
-                final v = double.tryParse(amountC.text.trim().replaceAll(',', '.')) ?? 0;
-                if (v <= 0 || v > remaining + 0.005) return;
+                final v = parseInstallment(amountC.text);
+                if (v == null || !remaining.isFinite || v > remaining + 0.005) {
+                  setS(() => amountError = v == null
+                      ? 'أدخل مبلغًا موجبًا.'
+                      : 'لا يمكن تجاوز المبلغ المتبقي.');
+                  return;
+                }
                 Navigator.pop(ctx, v);
               },
               child: const Text('حفظ'),
@@ -935,7 +946,10 @@ class _DetailsPageState extends State<DetailsPage> {
         ),
       ),
     );
-    if (result == null) return;
+    final result = await Navigator.of(context, rootNavigator: true).push(route);
+    await route.completed;
+    amountC.dispose();
+    if (!mounted || result == null) return;
     final ok = await c.addDelivery(a, selectedRound, result, selectedDate);
     _msg(ok ? '✓ تم تسجيل دفعة التسليم' : 'تعذر تسجيل دفعة التسليم');
   }
@@ -1029,19 +1043,29 @@ class _DetailsPageState extends State<DetailsPage> {
     int month = a.startMonth;
     final yearC = TextEditingController(text: '${a.startYear}');
 
-    final ok = await showDialog<bool>(
+    final formKey = GlobalKey<FormState>();
+    final route = DialogRoute<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (_, setS) => AlertDialog(
           title: const Text('تعديل الجمعية'),
-          content: SingleChildScrollView(
+          scrollable: true,
+          content: Form(
+            key: formKey,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: nameC, decoration: const InputDecoration(labelText: 'اسم الجمعية')),
+                TextFormField(
+                  controller: nameC,
+                  decoration: const InputDecoration(labelText: 'اسم الجمعية'),
+                  validator: (value) => (value ?? '').trim().isEmpty ? 'أدخل اسم الجمعية.' : null,
+                ),
                 const SizedBox(height: 10),
-                TextField(
+                TextFormField(
                   controller: amountC,
+                  validator: (value) => structural && parseInstallment(value ?? '') == null
+                      ? 'أدخل قيمة قسط موجبة.'
+                      : null,
                   enabled: structural,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   decoration: InputDecoration(
@@ -1050,8 +1074,9 @@ class _DetailsPageState extends State<DetailsPage> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                TextField(
+                TextFormField(
                   controller: dueC,
+                  validator: (value) => parseDueDay(value ?? '') == null ? 'اختر يومًا بين 1 و28.' : null,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'يوم الاستحقاق (1-28)'),
                 ),
@@ -1059,6 +1084,7 @@ class _DetailsPageState extends State<DetailsPage> {
                   const SizedBox(height: 10),
                   DropdownButtonFormField<int>(
                     initialValue: month,
+                    isExpanded: true,
                     decoration: const InputDecoration(labelText: 'شهر البداية'),
                     items: List.generate(12, (i) => DropdownMenuItem(value: i + 1, child: Text('${i + 1}'))),
                     onChanged: (v) {
@@ -1066,7 +1092,12 @@ class _DetailsPageState extends State<DetailsPage> {
                     },
                   ),
                   const SizedBox(height: 10),
-                  TextField(controller: yearC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'سنة البداية')),
+                  TextFormField(
+                    controller: yearC,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'سنة البداية'),
+                    validator: (value) => parseStartYear(value ?? '') == null ? 'أدخل سنة من أربعة أرقام.' : null,
+                  ),
                 ],
                 const SizedBox(height: 10),
                 TextField(controller: noteC, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'ملاحظة')),
@@ -1080,20 +1111,30 @@ class _DetailsPageState extends State<DetailsPage> {
         ),
       ),
     );
-    if (ok != true) return;
+    final ok = await Navigator.of(context, rootNavigator: true).push(route);
+    await route.completed;
     final name = nameC.text.trim();
-    final amount = double.tryParse(amountC.text.trim().replaceAll(',', '.')) ?? a.amount;
-    if (name.isEmpty || amount <= 0) return;
-    a.name = name;
-    a.note = noteC.text.trim();
-    a.dueDay = (int.tryParse(dueC.text.trim()) ?? a.dueDay).clamp(1, 28);
-    if (structural) {
-      a.amount = amount;
-      a.startMonth = month;
-      a.startYear = int.tryParse(yearC.text.trim()) ?? a.startYear;
+    final note = noteC.text.trim();
+    final due = parseDueDay(dueC.text);
+    final amount = parseInstallment(amountC.text);
+    final year = parseStartYear(yearC.text);
+    for (final controller in [nameC, amountC, noteC, dueC, yearC]) {
+      controller.dispose();
     }
-    await c.updateAssociation(a);
-    _msg('✓ تم حفظ التعديلات');
+    if (!mounted || ok != true || a.archived || name.isEmpty || due == null) return;
+    final changeStructure = structural && c.canChangeStructure(a);
+    if (changeStructure && (amount == null || year == null)) return;
+
+    a.name = name;
+    a.note = note;
+    a.dueDay = due;
+    if (changeStructure) {
+      a.amount = amount!;
+      a.startMonth = month;
+      a.startYear = year!;
+    }
+    final updated = await c.updateAssociation(a);
+    if (updated) _msg('✓ تم حفظ التعديلات');
   }
 
   Future<void> _menu(String value) async {

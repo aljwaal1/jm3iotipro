@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'app_theme.dart';
+import 'western_arabic_material.dart';
 import 'association_creator.dart';
 import 'controller.dart';
 import 'currency_picker.dart';
@@ -53,6 +54,7 @@ class _JamiyatiAppState extends State<JamiyatiApp> {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [
+        westernArabicMaterialDelegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
@@ -1252,7 +1254,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   Future<void> _exportBackup() async {
     try {
       final dir = await getTemporaryDirectory();
-      final stamp = DateFormat('yyyyMMdd_HHmm').format(DateTime.now());
+      final stamp = DateFormat('yyyyMMdd_HHmm', 'en_US').format(DateTime.now());
       final file = File('${dir.path}/Jamiyati_Pro_Backup_$stamp.json');
       await file.writeAsString(c.backupJson());
       await Share.shareXFiles(

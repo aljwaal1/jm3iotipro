@@ -367,11 +367,11 @@ class JamiyatiController extends ChangeNotifier {
     DateTime date, {
     String note = '',
   }) async {
-    if (a.archived || amount <= 0 || roundIndex < 0 || roundIndex >= a.monthsCount) {
+    if (a.archived || !amount.isFinite || amount <= 0 || roundIndex < 0 || roundIndex >= a.monthsCount) {
       return false;
     }
     final remaining = a.deliveryRemaining(roundIndex);
-    if (amount > remaining + 0.005) return false;
+    if (!remaining.isFinite || amount > remaining + 0.005) return false;
     final list = a.deliveries.putIfAbsent('$roundIndex', () => <DeliveryEntry>[]);
     list.add(DeliveryEntry(
       id: DateTime.now().microsecondsSinceEpoch.toString(),
